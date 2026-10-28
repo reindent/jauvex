@@ -14,6 +14,10 @@ handing the app to someone directly. The script is `packaging/mac/release.ts`.
   - Never print, copy, move, paste or upload them.
   - The script passes the key's path to Apple's `notarytool` and reads nothing else from it.
 - **Only the built app and the image go to Apple**, for notarization; nothing else leaves this Mac.
+- **No list of names ever comes to this Mac.** The private-words check (the names of real people, clients and hosts) runs on the
+  developers' server, on the release's own files and build, before the steps reach you; the list never goes on a share or to a Mac. The
+  script still asks for `--private-words <file>`: give it a dummy file you write yourself, whose one pattern never matches:
+  `printf '# no names on this Mac\na^b\n' > ../no-names.txt`, then `--private-words ../no-names.txt`.
 - **Nothing private comes back either.** What you serve and send back is only the image, its SHA-256 and the script's short report
   (it names files, never the folders they are in). Never logs, conversation text, a data folder, a home path, keys or tokens.
 - **A release is built from its commit, exactly.**
@@ -56,8 +60,8 @@ From a remote, in the checkout:
 ```sh
 git fetch <remote>                       # the remote you were given
 git checkout --detach <commit>           # exactly that commit; git status must show nothing
-node packaging/mac/release.ts --private-words <file> --notary-key <file.p8> --notary-json <file.json>
-#    or: node packaging/mac/release.ts --private-words <file> --notary-profile <name>
+node packaging/mac/release.ts --private-words ../no-names.txt --notary-key <file.p8> --notary-json <file.json>
+#    or: node packaging/mac/release.ts --private-words ../no-names.txt --notary-profile <name>
 ```
 
 It takes about 10 to 20 minutes: the packages, the Whisper models the first time, the build, then two trips to Apple of a few minutes each.
