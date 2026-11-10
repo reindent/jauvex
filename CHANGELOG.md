@@ -16,6 +16,7 @@ always builds the latest one, and from 1.1.0 on the app offers each new version 
 - **Fixed**: on a Mac, the window moves when you drag anywhere on its top bar, the title included, instead of selecting the title's text.
 - **Fixed**: a dictated message could include words you never said, made up during pauses and quiet moments. Pauses and silence are now
   cut out before your words are written down.
+- **Fixed**: a long spoken answer stopped halfway on Linux and Windows. The voice now says it to the end.
 
 ## 1.8.2: 2026-10-28
 
