@@ -12,6 +12,7 @@ always builds the latest one, and from 1.1.0 on the app offers each new version 
 - **Codex 0.167**: Codex agents signed in with an OpenAI API key can pick GPT-6.1 Terra, a compaction that fails no longer leaves part
   of a summary in the conversation, and Codex's commands run in a sturdier sandbox.
 - **Fixed**: a simple yes-or-no question from an agent shows Yes and No buttons again.
+- **Fixed**: when you dictate to a board's or a workflow's chat, your message no longer shows "[voice transcript]" in front of your words.
 
 ## 1.8.2: 2026-10-28
 
