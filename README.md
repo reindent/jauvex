@@ -442,7 +442,9 @@ offer is for the Mac app only). What differs from the Mac, all handled by `start
    lockfile of its own, installed on Linux only (the Mac install does not carry its runtime), and its model (325 MB, full precision:
    on a CPU it renders about three times faster than the 8-bit one) is downloaded into `models/kokoro/` and checked like Whisper's. It
    runs as a warm process of its own (`kokoro/server.mjs`), started when voice is switched on, and talks to the app in JSON lines,
-   not over a port. The default voice is `af_heart`; the voice settings list Kokoro's others, and the speed slider works as on the Mac.
+   not over a port. It says a line a sentence at a time (kokoro-js's own splitter; a sentence too long for the model a few clauses at a time):
+   one render reads at most 510 tokens and dropped the rest without a word, so a long spoken answer stopped halfway. A barge-in stops a line at
+   its next sentence. The default voice is `af_heart`; the voice settings list Kokoro's others, and the speed slider works as on the Mac.
    Its model is loaded without onnxruntime's memory arena (`enableCpuMemArena` and `enableMemPattern` off): the arena never shrinks and
    doubles its next block, and after minutes of speech it asked for 2 GiB at once, which Electron's Node refuses by stopping the process
    (SIGTRAP), and the voice died. Each render now takes the memory it needs and gives it back.
