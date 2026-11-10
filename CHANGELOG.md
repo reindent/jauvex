@@ -5,6 +5,9 @@ always builds the latest one, and from 1.1.0 on the app offers each new version 
 
 ## 1.8.3-dev (in the making)
 
+- **Safer under the hood**: the app moves to Electron 45.2.3 (Chromium 156.0.8078.80, Node.js 24.22.2), with the browser engine's
+  security fixes of late October, among them flaws that let a crafted web page run code outside the browser's sandbox.
+
 - **Claude Fable 5.2**: Anthropic's newest model can be picked for your Claude agents.
 
 ## 1.8.2: 2026-10-28
