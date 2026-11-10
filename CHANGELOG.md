@@ -17,6 +17,8 @@ always builds the latest one, and from 1.1.0 on the app offers each new version 
 - **Fixed**: a dictated message could include words you never said, made up during pauses and quiet moments. Pauses and silence are now
   cut out before your words are written down.
 - **Fixed**: a long spoken answer stopped halfway on Linux and Windows. The voice now says it to the end.
+- **Fixed**: the voice card of a chat you had left could stay in the sidebar for good, named "New session", with buttons that did
+  nothing. It now goes when the voice ends, and the chat that is listening is never closed to make room for others.
 
 ## 1.8.2: 2026-10-28
 

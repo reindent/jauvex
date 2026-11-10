@@ -564,7 +564,7 @@ const [whatsNew, setWhatsNew] = useState<{ line: string; notes: string } | null>
     const next = same ? { ...same, ...(wanted.voice ? { voice: true } : {}) } : wanted;
     setSel(next);
     setOpened((o) => { if (o.some((x) => x.key === next.key)) return o; const all = [...o, next];
-      while (all.length > 8) { const i = all.findIndex((x) => x.key !== next.key && !busyRef.current[x.key]); if (i < 0) break; all.splice(i, 1); } // idle ones make room, a working one never does
+      while (all.length > 8) { const i = all.findIndex((x) => x.key !== next.key && !busyRef.current[x.key] && x.key !== listeningRef.current); if (i < 0) break; all.splice(i, 1); } // idle ones make room; a working one never does, nor the one listening (its card in the sidebar stayed, its buttons tied to a closed chat)
       return all; });
     if (push) { setHistory((h) => [...h.slice(0, cursor + 1), next]); setCursor((c) => c + 1); }
   }, [cursor]);
@@ -1446,6 +1446,9 @@ export function Chat({ top, onAsks, embed, jev, startVoice, kickoff, startProvid
   const onVoiceUiRef = useRef(onVoiceUi); onVoiceUiRef.current = onVoiceUi;
   const hadVoice = useRef(false); // a chat that never had voice on says nothing: on mount, this effect would otherwise clear the sidebar orb of the chat that is listening
   useEffect(() => { if (!voiceOn && !hadVoice.current) return; hadVoice.current = voiceOn; onVoiceUiRef.current?.(voiceOn ? { muteIn, phase, level, micMuted, speakerOff, hush, toggleMic, toggleSpeaker, end: () => void toggleVoice() } : null); }, [voiceOn, phase, micMuted, speakerOff, muteIn]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A chat closed while its voice is on (a folder or agent taken out, the window's room for eight chats) tells the window it no longer listens:
+  // nothing else did, and its card in the sidebar stayed for good, named "New session", its buttons tied to a chat that was gone.
+  useEffect(() => () => { if (hadVoice.current) { onListeningRef.current?.(false); onVoiceUiRef.current?.(null); } }, []);
   useEffect(() => { if (voiceOn && mic === 'elsewhere') void toggleVoice(); }, [mic]); // eslint-disable-line react-hooks/exhaustive-deps
   const startedVoice = useRef(false);
   useEffect(() => { if (startVoice && active && !startedVoice.current && !voiceOn) { startedVoice.current = true; void toggleVoice(); } }, [startVoice, active]); // eslint-disable-line react-hooks/exhaustive-deps
