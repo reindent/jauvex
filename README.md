@@ -404,7 +404,8 @@ your Mac from this source: `npm start` runs it from the Electron binary in `node
   quote replaces it. A right-click on the thread copies the selection, the message or a link, or quotes them. Code blocks have a copy
   button. When an agent offers answers to its question (an `options:` line, then `- Label: what it means`, as the agents are briefed), they
   show as buttons under it, the recommended one marked, with a pen to write your own; a tap sends your answer with the question quoted
-  over it (Alt and a number picks one), and the box stays yellow until each of its questions is answered (as in Jauvex Pro). Your message shows what it quotes as a quote, and a click on the quote goes to the
+  over it (Alt and a number picks one). A plain yes-or-no question the agent gave no list gets Yes and No from the app (`yesNoOf`),
+  never one that names alternatives or asks for something to be written back; the agent's own list always wins. The box stays yellow until each of its questions is answered (as in Jauvex Pro). Your message shows what it quotes as a quote, and a click on the quote goes to the
   message it quotes. `shared/needs.ts`, `shared/quote.ts`, `tests/window/needs-options.test.ts`.
 
 ## Languages
