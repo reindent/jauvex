@@ -52,7 +52,7 @@ contextBridge.exposeInMainWorld('desktop', {
   voiceModelInUse: (provider: string, preferred: string): Promise<string> => ipcRenderer.invoke('voice:model-in-use', provider, preferred),
   setupCheck: (): Promise<unknown> => ipcRenderer.invoke('setup:check'),
   wakeCheck: (wav: ArrayBuffer, phrase: string, language: string): Promise<unknown> => ipcRenderer.invoke('voice:wake', wav, phrase, language),
-  transcribe: (wav: ArrayBuffer, language: string, quiet?: boolean, hint?: string, retry?: boolean): Promise<unknown> => ipcRenderer.invoke('voice:transcribe', wav, language, quiet, hint, retry),
+  transcribe: (wav: ArrayBuffer, language: string, quiet?: boolean, hint?: string): Promise<unknown> => ipcRenderer.invoke('voice:transcribe', wav, language, quiet, hint),
   ack: (text: string): Promise<string> => ipcRenderer.invoke('voice:ack', text),
   understand: (text: string, provider: string, model: string, main: string, recent?: string, said?: string): Promise<string> => ipcRenderer.invoke('voice:understand', text, provider, model, main, recent, said),
   triage: (text: string, provider: string, model: string, main: string, task?: string): Promise<unknown> => ipcRenderer.invoke('voice:triage', text, provider, model, main, task),

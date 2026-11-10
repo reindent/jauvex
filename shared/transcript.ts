@@ -1,13 +1,10 @@
-// Which text a stretch of speech keeps (pure, checked in tests/transcript-pick.test.ts).
-// Once, the pass over a whole 14-second stretch came back as "I" where the earlier passes over its first 5 and 7 seconds had
-// heard two full sentences, and the app kept the "I": the sentences were lost. A pass that hears far fewer words than an earlier pass of
-// the same stretch is suspicious: the stretch is transcribed once more, and the fullest text is kept.
+// Which text a stretch of speech keeps (pure, checked in tests/transcript-pick.test.ts): the pass over the whole stretch, unless it heard nothing;
+// then the fullest earlier pass of it (once, the whole stretch came back empty where earlier passes over its first seconds had heard two
+// sentences). The pass with the most words used to win, a retry at a higher temperature included, and words Whisper invented won with it:
+// dictated messages reached agents with sentences nobody said.
 export const wordsOf = (t: string): number => t.split(/\s+/).filter(Boolean).length;
-export function suspicious(final: string, best: string | null): boolean { return !!best && wordsOf(best) >= 4 && wordsOf(final) < 0.6 * wordsOf(best); }
-export function pickTranscript(final: string, best: string | null, retry: string | null): { text: string; by: 'final pass' | 'retry' | 'earlier pass' } {
-  if (!suspicious(final, best)) return { text: final, by: 'final pass' };
-  if (retry && wordsOf(retry) >= wordsOf(best!)) return { text: retry, by: 'retry' };
-  return { text: best!, by: 'earlier pass' };
+export function pickTranscript(final: string, earlier: string | null): { text: string; by: 'final pass' | 'earlier pass' } {
+  return final.trim() || !earlier?.trim() ? { text: final, by: 'final pass' } : { text: earlier, by: 'earlier pass' };
 }
 
 /** Is what was heard the wake phrase? By sound, not spelling: the small model hears "Hey Jauvex" as "Hey, Jev, X." or "Hey Javex".

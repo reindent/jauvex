@@ -45,7 +45,7 @@ function findOnPath(bin: string): string | null {
 // mishear (measured here: "Clothex", "Cotex", "Reigned-in" without it; all correct with it, on the small model).
 // whisper-server only takes it at start-up (the per-request prompt field is ignored), so a change restarts the server.
 let want = { model: '', vocabulary: '' }; let running = { model: '', vocabulary: '' };
-export function listModels(): string[] { try { return readdirSync(path.join(ROOT, 'models')).filter((f) => f.endsWith('.bin')).sort(); } catch { return []; } }
+export function listModels(): string[] { try { return readdirSync(path.join(ROOT, 'models')).filter((f) => f.endsWith('.bin') && f !== VAD_MODEL).sort(); } catch { return []; } }
 export function configureStt(model: string, vocabulary: string): void {
   want = { model, vocabulary: withAppWords(vocabulary.replace(/\s+/g, ' ').trim()).slice(0, 600) }; // the app's own names always go in (Jev was heard as Jauvex)
   if (whisper && (want.model !== running.model || want.vocabulary !== running.vocabulary)) { const old = whisper; whisper = null; whisperState = 'starting'; old.removeAllListeners('exit'); old.once('exit', () => void ensureWhisper()); old.kill('SIGTERM'); }
@@ -98,7 +98,23 @@ async function portHolder(port: number, leaving: number[]): Promise<string> {
   return '';
 }
 const portTaken = (port: number, holder: string) => `port ${port} is taken by ${holder || 'another program'}, so Whisper cannot start. Quit that program, then talk again`;
-const FETCHED = ['ggml-small-q5_1.bin', 'ggml-base-q5_1.bin']; // the models the install command and start.sh download (scripts/models.sh), and download again when one is cut short
+/** Whisper's own voice detection: Silero's model in whisper.cpp's format, fetched with the Whisper models (scripts/models.sh). */
+export const VAD_MODEL = 'ggml-silero-v6.2.0.bin';
+/** The main whisper-server's flags. -l auto: the language detected per utterance. -nt: no timestamps unless a request asks (a message's pass
+ *  does, for its segments). -sns: no non-speech tokens. -nf: no temperature fallback, which decoded a doubtful stretch again, ever more freely,
+ *  and kept what it invented. --vad: Whisper's own voice detection cuts the pauses and the quiet out before Whisper reads them (a quiet room
+ *  came back as a whole invented sentence), where its build takes it and the model is there (`vad`, its path). --prompt: the vocabulary. */
+export const mainWhisperArgs = (o: { model: string; port: number; vocabulary: string; vad: string | null }): string[] =>
+  ['-m', o.model, '--host', '127.0.0.1', '--port', String(o.port), '-l', 'auto', '-nt', '-sns', '-nf', ...(o.vad ? ['--vad', '-vm', o.vad] : []), ...(o.vocabulary ? ['--prompt', `${o.vocabulary}.`] : [])];
+/** Whether a whisper-server build takes voice detection (`--vad`, whisper.cpp 1.7.6 and later: an older one refuses a flag it does not know and
+ *  never starts), from its own help, asked once per program. */
+const helps = new Map<string, Promise<string>>();
+const helpOf = (bin: string): Promise<string> => { let h = helps.get(bin); if (!h) { h = new Promise((resolve) => execFile(bin, ['--help'], { timeout: 15_000 }, (_e, out, err) => resolve(`${out ?? ''}${err ?? ''}`))); helps.set(bin, h); } return h; };
+const vadFor = async (bin: string): Promise<{ path: string } | { why: string }> => {
+  const file = path.join(ROOT, 'models', VAD_MODEL); if (!existsSync(file)) return { why: `${VAD_MODEL} is not in ${path.join(ROOT, 'models')} (the next install or update fetches it)` };
+  return /--vad\b/.test(await helpOf(bin)) ? { path: file } : { why: 'this whisper-server is too old for it (whisper.cpp 1.7.6 or later takes it)' };
+};
+const FETCHED = ['ggml-small-q5_1.bin', 'ggml-base-q5_1.bin', VAD_MODEL]; // the models the install command and start.sh download (scripts/models.sh), and download again when one is cut short
 const INSTALLED = /\.app\/Contents\//.test(ROOT); // Jauvex.app, made by the install command; else a clone, run with start.sh
 /** Why whisper-server stopped before it answered, in words, from what it printed. It prints its error (a model it cannot load, a port that is
  * taken) and returns; on the Mac's GPU it then fails an assertion on the way out (ggml frees its Metal device with the model still in it) and
@@ -126,6 +142,7 @@ async function waitForServer(ms: number, proc: ChildProcess | null): Promise<boo
   while (Date.now() - t0 < ms && !ended()) { try { const r = await fetch(`http://127.0.0.1:${WHISPER_PORT}/`); if (r.status < 500) return !ended(); } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 250)); }
   return false;
 }
+let vadOn = false; // the main server was started with Whisper's own voice detection
 let whisperStarting: Promise<void> | null = null; // one start at a time: two callers during the leftover cleanup used to spawn two servers
 export async function ensureWhisper(): Promise<void> {
   ensureLive(); // the small server for live words starts alongside
@@ -143,12 +160,13 @@ async function startWhisper(): Promise<void> {
   whisperState = 'starting'; whisperDetail = path.basename(model); running = { ...want };
   const leaving = await stopLeftovers(WHISPER_PORT); // else the old one answers first, with an old vocabulary, and stays forever
   const holder = await portHolder(WHISPER_PORT, leaving); if (holder) { failed(portTaken(WHISPER_PORT, holder)); return; } // another program would answer in its place
-  // -l auto: language detected per utterance. -nt: no timestamps. -sns: suppress non-speech tokens. --prompt: the vocabulary.
-  const me = spawn(bin, ['-m', model, '--host', '127.0.0.1', '--port', String(WHISPER_PORT), '-l', 'auto', '-nt', '-sns', ...(want.vocabulary ? ['--prompt', `${want.vocabulary}.`] : [])], { stdio: ['ignore', 'ignore', 'pipe'] }); whisper = me;
+  // Its flags: mainWhisperArgs.
+  const vad = await vadFor(bin); vadOn = 'path' in vad; if ('why' in vad) debug.log('note', `speech-to-text: without Whisper's own voice detection: ${vad.why}`, { by: 'whisper' });
+  const me = spawn(bin, mainWhisperArgs({ model, port: WHISPER_PORT, vocabulary: want.vocabulary, vad: 'path' in vad ? vad.path : null }), { stdio: ['ignore', 'ignore', 'pipe'] }); whisper = me;
   let err = ''; me.stderr?.on('data', (d: Buffer) => { err = (err + d.toString()).slice(-20_000); });
   // 'close', not 'exit': by then all it printed is in. One replaced (a new vocabulary) or stopped on purpose is no longer `whisper`.
   const closed = new Promise<void>((resolve) => me.on('close', (code, signal) => { if (whisper === me) { whisper = null; if (whisperState !== 'ready' || code) failed(whisperFailure(err, { model, port: WHISPER_PORT, code, signal, installed: INSTALLED }), err); } resolve(); }));
-  if (await waitForServer(60_000, me)) { whisperState = 'ready'; lastFailure = ''; void warmStt(WHISPER_PORT); }
+  if (await waitForServer(60_000, me)) { whisperState = 'ready'; lastFailure = ''; if (vadOn) debug.log('note', "speech-to-text: with Whisper's own voice detection", { by: 'whisper' }); void warmStt(WHISPER_PORT); }
   else if (me.exitCode !== null || me.signalCode !== null) await closed; // its reason is set by then
   else if (whisper === me) failed('whisper-server did not come up in 60 s', err);
 }
@@ -177,7 +195,7 @@ export function ghost(text: string, segments: Segment[]): string {
 /** A server's first inference pays for loading the model onto the GPU (seconds). Half a second of silence pays it before the user's first sentence does. */
 async function warmStt(port: number): Promise<void> {
   const n = 8000, buf = Buffer.alloc(44 + n * 2); buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVEfmt ', 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(16000, 24); buf.writeUInt32LE(32000, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(n * 2, 40);
-  const form = new FormData(); form.append('file', new Blob([buf], { type: 'audio/wav' }), 'warm.wav'); form.append('response_format', 'json');
+  const form = new FormData(); form.append('file', new Blob([buf], { type: 'audio/wav' }), 'warm.wav'); form.append('response_format', 'json'); form.append('vad', 'false'); // its silence through the model all the same: voice detection would skip it, and the first sentence would pay for the load
   try { const t0 = Date.now(); await fetch(`http://127.0.0.1:${port}/inference`, { method: 'POST', body: form }); debug.log('note', `speech-to-text on port ${port} warmed up`, { by: 'whisper', ms: Date.now() - t0 }); } catch { /* the first real request pays instead */ }
 }
 // ---------- live words: a second, tiny Whisper only for showing what is being said while it is being said.
@@ -236,25 +254,38 @@ async function quietWords(wav: ArrayBuffer, language: string): Promise<Transcrip
   const r = await fetch(`http://127.0.0.1:${WHISPER_PORT}/inference`, { method: 'POST', body: form }); if (!r.ok) throw new Error(`whisper-server ${r.status}`);
   const text = fixNames(((await r.json()) as { text?: string }).text ?? '').replace(/\s+/g, ' ').trim(); return { text: NOISE.test(text) ? '' : text, ms: Date.now() - t0 };
 }
-export async function transcribe(wav: ArrayBuffer, language: string, quiet = false, hint = '', retry = false): Promise<Transcript> {
+/** The trailing parts of a pass that are not speech: its segments judged on their own, from the end, each by its own words and confidence and by
+ *  Whisper's no-speech score (whisper.cpp scores that once per stretch it decodes, so the segments of a short pass share it): a known ghost phrase,
+ *  a short doubtful one, or what Whisper itself calls no speech (no-speech above 0.6 and confidence under -1). A sentence Whisper is sure of stays. */
+export function trailingGhosts(segments: Segment[]): { kept: Segment[]; dropped: string[] } {
+  const kept = [...segments]; const dropped: string[] = [];
+  while (kept.length) { const g = kept[kept.length - 1]!; const text = (g.text ?? '').replace(/\s+/g, ' ').trim();
+    if (text && !NOISE.test(text) && !ghost(text, [g]) && !((g.no_speech_prob ?? 0) > 0.6 && (g.avg_logprob ?? 0) < -1)) break;
+    kept.pop(); if (text) dropped.unshift(text); }
+  return { kept, dropped };
+}
+export async function transcribe(wav: ArrayBuffer, language: string, quiet = false, hint = ''): Promise<Transcript> {
   if (quiet) return liveWords(wav, language);
   await ensureWhisper();
   if (whisperState !== 'ready') throw new Error(whisperDetail || 'Whisper is not ready');
   const t0 = Date.now();
   const form = new FormData();
   form.append('file', new Blob([wav], { type: 'audio/wav' }), 'utterance.wav');
-  form.append('response_format', 'verbose_json'); form.append('temperature', retry ? '0.4' : '0.0'); // a retry decodes differently: the first pass of a stretch lost its words // verbose: each segment says how sure Whisper was
+  form.append('response_format', 'verbose_json'); form.append('temperature', '0.0'); // verbose: each segment says how sure Whisper was. Never a retry at a higher temperature: it decoded the same stretch more freely, and the pass with the most words won, invented ones included
+  form.append('no_timestamps', 'false'); // its segments: each part of the pass judged on its own (trailingGhosts)
   if (language && language !== 'auto') form.append('language', language);
   if (hint) form.append('prompt', hint); // the few words expected (the welcome: start, Claude, Codex); the server may or may not honour it, the fuzzy match below does the rest
-  const r = await fetch(`http://127.0.0.1:${WHISPER_PORT}/inference`, { method: 'POST', body: form });
+  let r = await fetch(`http://127.0.0.1:${WHISPER_PORT}/inference`, { method: 'POST', body: form });
+  if (!r.ok && vadOn) { debug.log('note', `speech-to-text: a pass failed (whisper-server ${r.status}) with Whisper's own voice detection: asked again without it`, { by: 'whisper' }); form.set('vad', 'false'); r = await fetch(`http://127.0.0.1:${WHISPER_PORT}/inference`, { method: 'POST', body: form }); }
   if (!r.ok) throw new Error(`whisper-server ${r.status}`);
   const j = (await r.json()) as { text?: string; segments?: Segment[] };
-  let text = (j.text ?? '').replace(/\s+/g, ' ').trim();
-  const why = text && !NOISE.test(text) ? ghost(text, j.segments ?? []) : '';
-  let dropped = ''; if (why) { if (!quiet) debug.log('heard', `(dropped as noise: "${text}", ${why})`, { by: 'whisper', ms: Date.now() - t0 }); dropped = text; text = ''; }
-  const heard = NOISE.test(text) ? '' : fixNames(text); const nsp = Math.max(0, ...(j.segments ?? []).map((g) => g.no_speech_prob ?? 0));
+  const { kept, dropped: tail } = j.segments?.length ? trailingGhosts(j.segments) : { kept: [], dropped: [] };
+  let text = (j.segments?.length ? kept.map((g) => g.text ?? '').join(' ') : j.text ?? '').replace(/\s+/g, ' ').trim();
+  const why = text && !NOISE.test(text) ? ghost(text, j.segments?.length ? kept : []) : '';
+  let dropped = tail.join(' '); if (why) { if (!quiet) debug.log('heard', `(dropped as noise: "${text}", ${why})`, { by: 'whisper', ms: Date.now() - t0 }); dropped = [text, dropped].filter(Boolean).join(' '); text = ''; }
+  const heard = NOISE.test(text) ? '' : fixNames(text); const nsp = Math.max(0, ...kept.map((g) => g.no_speech_prob ?? 0));
   const audio = quiet ? '' : keepAudio(wav);
-  if (!quiet) debug.log('heard', `${retry ? '(retry) ' : ''}${heard || `(nothing: ${text || 'silence'})`}`, { by: 'whisper', ms: Date.now() - t0, detail: [heard && nsp > 0.3 ? `kept although Whisper's no-speech score was ${nsp.toFixed(2)}: a sentence it was sure of` : '', audio ? `audio: voice-audio/${audio}` : ''].filter(Boolean).join(' · ') || undefined });
+  if (!quiet) debug.log('heard', heard || `(nothing: ${text || 'silence'})`, { by: 'whisper', ms: Date.now() - t0, detail: [tail.length ? `its last part dropped as not speech: "${tail.join(' ')}"` : '', heard && nsp > 0.3 ? `kept although Whisper's no-speech score was ${nsp.toFixed(2)}: a sentence it was sure of` : '', audio ? `audio: voice-audio/${audio}` : ''].filter(Boolean).join(' · ') || undefined });
   return { text: heard, ms: Date.now() - t0, ...(dropped ? { dropped } : {}) };
 }
 

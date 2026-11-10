@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, Fragment } from 'react';
-import { pickTranscript, suspicious, wordsOf } from '../../shared/transcript';
+import { pickTranscript, wordsOf } from '../../shared/transcript';
 import { failureText } from '../../shared/failure';
 import { customThemeNote, readPalette } from '../../shared/palette';
 import { quoteParts } from '../../shared/quote';
@@ -1344,9 +1344,9 @@ export function Chat({ top, onAsks, embed, jev, startVoice, kickoff, startProvid
           setPhase('transcribing');
           try { const held = v.current.spec; v.current.spec = null; const spec = held && held.id === id ? held : null;
             const t = spec ? await spec.p : await window.desktop.transcribe(wav, v.current.cfg.language);
-            { const best = bestPass.current.get(stretch) ?? null; for (const k of [...bestPass.current.keys()]) if (k <= stretch) bestPass.current.delete(k);
-              if (suspicious(t.text, best)) { const r = await window.desktop.transcribe(wav, v.current.cfg.language, false, '', true).catch(() => null); const pick = pickTranscript(t.text, best, r?.text ?? null);
-                window.desktop.debugPush('note', `ears: the pass over the whole stretch heard ${wordsOf(t.text)} word(s) ("${t.text.slice(0, 60)}") where an earlier pass of it heard ${wordsOf(best!)}; the retry heard ${r ? wordsOf(r.text) : 'nothing'}: kept the ${pick.by}'s text`); t.text = pick.text; } }
+            { const earlier = bestPass.current.get(stretch) ?? null; for (const k of [...bestPass.current.keys()]) if (k <= stretch) bestPass.current.delete(k);
+              const pick = pickTranscript(t.text, earlier); /* the pass over the whole stretch, unless it heard nothing (the one with the most words used to win, invented ones included) */
+              if (pick.by === 'earlier pass') { window.desktop.debugPush('note', `ears: the pass over the whole stretch heard nothing; kept the earlier pass of it (${wordsOf(pick.text)} word(s))`); t.text = pick.text; } }
             if (t.text) quiet(); /* real speech: whatever the voice still had to say is off the table. A sound that was nothing (a click, a cough, a ghost) leaves the queued lines and the renders alone: it used to cut them, and the second and third stages went missing */
             if (!stillHearing()) v.current.hearing = false; if (t.text) v.current.lastHeard = Date.now(); if (t.dropped && t.dropped.split(/\s+/).length >= 3) setNote(tr('app.voice.notSpeech', { words: t.dropped })); /* never erased without a trace */ if (!t.text && !thought.current.text) { setDraft(null); settle(); resumeAutoMute(); return; }
             if (!t.text) { clearTimeout(thought.current.timer); thought.current.timer = setTimeout(flushHeld, thought.current.done ? 0 : HOLD_MS); settle(); return; } // noise after a held fragment: keep waiting for the rest
