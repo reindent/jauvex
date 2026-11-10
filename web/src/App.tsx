@@ -59,6 +59,9 @@ type Spoken = { text: string; audio: ArrayBuffer | null };
 const STOP_WORD = /\b(stop|cancel|abort|halt)\b/i;
 /** The first sentences of an answer, up to about 260 characters: what gets said when the voice model has nothing in time. */
 const opening = (plain: string): string => { const parts = plain.match(/[^.!?]+[.!?]+/g) ?? [plain]; let out = ''; for (const s of parts) { if (out && (out + s).length > 260) break; out += s; } return (out || plain).slice(0, 320).trim(); };
+/** A Mac's title bar is the window's drag area, the title included: a double-click there is the system's (zoom), so the title's rename is the
+ *  pencil beside it; elsewhere the system's frame moves the window and a double-click on the title renames. */
+const MAC_BAR = window.desktop?.platform === 'darwin';
 const CONTEXT_TAG = /(?:<jev-agent-context>[\s\S]*?<\/jev-agent-context>\s*|<workflow-context>[\s\S]*?<\/workflow-context>\s*|<board-context>[\s\S]*?<\/board-context>\s*|\s*<app-rules-update>[\s\S]*?<\/app-rules-update>\s*)(?:\[voice transcript\] )?|^\[voice transcript\] /g; // what the app sends along with the user's words (a Jev agent's, a workflow's or a board's context, the rules an update added), and the dictation tag at the start of their words, after that context too (in a board's or a workflow's chat it kept showing): never shown
 /** The Jauvex agent's chat, which the app keeps its own copy of, shows this many of its latest messages, and as many more at each "Load earlier" (T-272). */
 const COPY_PAGE = 150;
@@ -691,7 +694,7 @@ const [whatsNew, setWhatsNew] = useState<{ line: string; notes: string } | null>
         <div className="tb-title">
           {sel && <><Laptop size={17} />{sel.sessionId && renameAt === 'title' && renaming === `${sel.projectId}:${sel.sessionId}`
             ? <RenameInput initial={info?.customTitle || info?.summary || ''} onDone={(t) => void rename(sel.projectId, sel.sessionId!, t)} onCancel={() => setRenaming(null)} />
-            : <><span className="tb-name" title={sel.sessionId ? t('app.titlebar.doubleClickRename') : undefined} onDoubleClick={() => { if (sel.sessionId) { setRenameAt('title'); setRenaming(`${sel.projectId}:${sel.sessionId}`); } }}>{info?.customTitle || sel.name || info?.summary || (sel.sessionId ? t('app.session') : t('app.newSession'))}</span>
+            : <><span className="tb-name" title={sel.sessionId && !MAC_BAR ? t('app.titlebar.doubleClickRename') : undefined} onDoubleClick={() => { if (sel.sessionId) { setRenameAt('title'); setRenaming(`${sel.projectId}:${sel.sessionId}`); } }}>{info?.customTitle || sel.name || info?.summary || (sel.sessionId ? t('app.session') : t('app.newSession'))}</span>
               {sel.sessionId && <button className="icon-btn sm tb-rename" title={t('app.titlebar.renameSession')} onClick={() => { setRenameAt('title'); setRenaming(`${sel.projectId}:${sel.sessionId}`); }}><Pencil size={13} /></button>}</>}<span className="chip">{project?.name}</span>{project && sel.sessionId && <span className="chip">{selAgent ? 'Jev' : PROVIDER_LABEL[info?.provider ?? providerOf(project, sel.sessionId)]}</span>}</>}
         </div>
         <div className="tb-right">

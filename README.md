@@ -365,7 +365,9 @@ your Mac from this source: `npm start` runs it from the Electron binary in `node
   deleted: the session stays with its provider and comes back with +).
 - **Each session remembers its own composer**: model, effort and permissions are kept per session (and per Jev agent's
   trainer) in `data/state.json` and come back with it, across restarts. A new session starts from the last choices made anywhere.
-- **Rename a session**: that menu, the pencil next to its name in the title bar, or double-click the name there or in the sidebar.
+- **Rename a session**: that menu, the pencil next to its name in the title bar, or double-click the name in the sidebar (or in the title bar,
+  except on a Mac, where the whole bar moves the window as every Mac title bar does, the title and its empty parts included, and a double-click
+  there is the system's; only its buttons and the rename box are kept out of the drag area, and none of its text is selectable).
   Enter saves, Escape cancels. The name is written where the provider keeps it (`renameSession` for Claude, a
   custom-title entry in the session file; `thread/name/set` for Codex), so Claude Code and Codex show the same name.
 - **Chat**: type in any session and Claude continues it (same login, settings, CLAUDE.md and tools as
