@@ -10,6 +10,8 @@ always builds the latest one, and from 1.1.0 on the app offers each new version 
 
 - **Claude Fable 5.2**: Anthropic's newest model can be picked for your Claude agents.
 - **Sonnet 5.5 and Haiku 5.5** can be picked for your Claude agents too.
+- **Codex 0.167**: Codex agents signed in with an OpenAI API key can pick GPT-6.1 Terra, a compaction that fails no longer leaves part
+  of a summary in the conversation, and Codex's commands run in a sturdier sandbox.
 
 ## 1.8.2: 2026-10-28
 
