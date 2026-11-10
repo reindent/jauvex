@@ -31,7 +31,7 @@ step('the app inside it', () => {
   for (const f of ['dist', 'dist-electron', 'assets', 'scripts/jauvex.ts', 'README.md', 'CHANGELOG.md', 'AGENTS.md', 'LICENSE', 'NOTICE']) if (existsSync(f)) { mkdirSync(path.dirname(path.join(APP, f)), { recursive: true }); cpSync(f, path.join(APP, f), { recursive: true }); }
   // The models the voice uses (MODEL_CANDIDATES in electron/voice.ts): cloned on APFS, so they take no space twice. Without them, it types.
   mkdirSync(path.join(APP, 'models'), { recursive: true });
-  for (const m of ['ggml-small-q5_1.bin', 'ggml-base-q5_1.bin']) if (existsSync(path.join('models', m))) { const from = path.join('models', m); const to = path.join(APP, 'models', m); try { execFileSync('cp', ['-c', from, to], { stdio: 'ignore' }); } catch { cpSync(from, to); } }
+  for (const m of ['ggml-small-q5_1.bin', 'ggml-base-q5_1.bin', 'ggml-silero-v6.2.0.bin' /* Whisper's own voice detection */]) if (existsSync(path.join('models', m))) { const from = path.join('models', m); const to = path.join(APP, 'models', m); try { execFileSync('cp', ['-c', from, to], { stdio: 'ignore' }); } catch { cpSync(from, to); } }
   // Only what the bundles leave outside (the Claude Agent SDK; Codex, found in node_modules by electron/codex.ts), for this Mac's CPU
   writeFileSync(path.join(APP, 'package.json'), `${JSON.stringify({ name: 'jauvex', productName: 'Jauvex', version, private: true, type: 'module', main: 'dist-electron/main.mjs',
     dependencies: { '@anthropic-ai/claude-agent-sdk': installed('@anthropic-ai/claude-agent-sdk'), '@openai/codex': installed('@openai/codex') } }, null, 2)}\n`);

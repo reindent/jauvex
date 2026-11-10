@@ -14,18 +14,18 @@ type Model = { file: string; bytes: number; sum: string };
 const list = (name: string): Model[] => { const m = new RegExp(`^${name}='([^']*)'`, 'm').exec(sh); if (!m) throw Error(`scripts/models.sh has no ${name}`);
   return m[1]!.split('\n').map((l) => l.trim().split(/\s+/)).filter((f) => f.length === 3).map(([file, bytes, sum]) => ({ file: file!, bytes: Number(bytes), sum: sum! })); };
 const setting = (name: string, env: string): string => { const m = new RegExp(`^${name}="\\$\\{${env}:-([^}]+)\\}"`, 'm').exec(sh); if (!m) throw Error(`scripts/models.sh has no ${name}`); return process.env[env] || m[1]!; };
-const table = list('table'), kokoro = list('kokoro');
+const table = list('table'), kokoro = list('kokoro'), vad = list('vad'); // vad: Whisper's own voice detection
 const dir = setting('dir', 'JAUVEX_MODELS_DIR');
 const size = (f: string): number => (existsSync(f) ? statSync(f).size : 0);
 const fail = (text: string, code = 1): never => { process.stderr.write(`${text}\n`); process.exit(code); };
 
 const [cmd, arg] = process.argv.slice(2);
 if (cmd === 'missing') {
-  for (const m of arg === 'kokoro' ? kokoro : table) if (size(path.join(dir, m.file)) !== m.bytes) console.log(`${m.file}:${Math.floor((m.bytes + 500000) / 1000000)}`);
+  for (const m of arg === 'kokoro' ? kokoro : [...table, ...vad]) if (size(path.join(dir, m.file)) !== m.bytes) console.log(`${m.file}:${Math.floor((m.bytes + 500000) / 1000000)}`);
 } else if (cmd === 'fetch') {
   const kok = arg?.startsWith('kokoro/');
-  const m = (kok ? kokoro : table).find((x) => x.file === arg) ?? fail(`not a model this script knows: ${arg ?? ''}`, 2);
-  const base = kok ? setting('kokoro_url', 'JAUVEX_KOKORO_URL') : setting('url', 'JAUVEX_MODELS_URL');
+  const m = (kok ? kokoro : table).find((x) => x.file === arg) ?? vad.find((x) => x.file === arg) ?? fail(`not a model this script knows: ${arg ?? ''}`, 2);
+  const base = kok ? setting('kokoro_url', 'JAUVEX_KOKORO_URL') : vad.includes(m) ? setting('vad_url', 'JAUVEX_MODELS_URL') : setting('url', 'JAUVEX_MODELS_URL');
   const url = `${base}/${kok ? m.file.slice('kokoro/'.length) : m.file.split('/').pop()}`;
   const target = path.join(dir, m.file), part = `${target}.part`; mkdirSync(path.dirname(target), { recursive: true }); rmSync(part, { force: true });
   const tries = 1 + Number(process.env.JAUVEX_MODELS_RETRIES ?? 3); let done = false;
