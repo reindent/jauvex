@@ -9,6 +9,7 @@ always builds the latest one, and from 1.1.0 on the app offers each new version 
   security fixes of late October, among them flaws that let a crafted web page run code outside the browser's sandbox.
 
 - **Claude Fable 5.2**: Anthropic's newest model can be picked for your Claude agents.
+- **Sonnet 5.5 and Haiku 5.5** can be picked for your Claude agents too.
 
 ## 1.8.2: 2026-10-28
 

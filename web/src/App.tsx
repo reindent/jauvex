@@ -68,7 +68,7 @@ const textOf = (m: ChatMessage): string => m.blocks.filter((b) => b.type === 'te
 const seamOf = (head: string[]) => (m: ChatMessage): boolean => m.role === 'user' && head.some((t) => !!t && textOf(m).includes(t));
 const HOLD_MS = 2500; // how long a half-finished thought waits for its second half before it is sent as it is
 const isStopCommand = (text: string): boolean => text.trim().split(/\s+/).length <= 10 && STOP_WORD.test(text);
-const CLAUDE_MODELS: ModelOption[] = [{ id: 'claude-opus-5-5', label: 'Opus 5.5' }, { id: 'claude-fable-5-2', label: 'Fable 5.2' }, { id: 'claude-fable-5-1', label: 'Fable 5.1' }, { id: 'claude-opus-5', label: 'Opus 5' }, { id: 'claude-sonnet-5', label: 'Sonnet 5' }, { id: 'claude-haiku-4-5', label: 'Haiku 4.5' }]; // the ids the CLI knows (0.3.280 added Opus 5.5, 0.3.321 Fable 5.2); 'Default model' in the selector is the CLI's own default
+const CLAUDE_MODELS: ModelOption[] = [{ id: 'claude-opus-5-5', label: 'Opus 5.5' }, { id: 'claude-fable-5-2', label: 'Fable 5.2' }, { id: 'claude-fable-5-1', label: 'Fable 5.1' }, { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' }, { id: 'claude-opus-5', label: 'Opus 5' }, { id: 'claude-sonnet-5', label: 'Sonnet 5' }, { id: 'claude-haiku-5-5', label: 'Haiku 5.5' }, { id: 'claude-haiku-4-5', label: 'Haiku 4.5' }]; // the ids the CLI knows (0.3.280 added Opus 5.5, 0.3.321 Fable 5.2; Sonnet 5.5 and Haiku 5.5 known since 0.3.302); 'Default model' in the selector is the CLI's own default
 const CLAUDE_DEFAULT_MODEL = 'claude-opus-5-5'; // a new Claude session with no model picked runs on this, not on the CLI's default
 const modelKey = (p: Provider) => (p === 'claude' ? 'cvc.model' : `cvc.model.${p}`);
 const effortKey = (p: Provider) => (p === 'claude' ? 'cvc.effort' : `cvc.effort.${p}`);
