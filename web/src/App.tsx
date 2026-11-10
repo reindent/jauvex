@@ -59,7 +59,7 @@ type Spoken = { text: string; audio: ArrayBuffer | null };
 const STOP_WORD = /\b(stop|cancel|abort|halt)\b/i;
 /** The first sentences of an answer, up to about 260 characters: what gets said when the voice model has nothing in time. */
 const opening = (plain: string): string => { const parts = plain.match(/[^.!?]+[.!?]+/g) ?? [plain]; let out = ''; for (const s of parts) { if (out && (out + s).length > 260) break; out += s; } return (out || plain).slice(0, 320).trim(); };
-const CONTEXT_TAG = /<jev-agent-context>[\s\S]*?<\/jev-agent-context>\s*|<workflow-context>[\s\S]*?<\/workflow-context>\s*|<board-context>[\s\S]*?<\/board-context>\s*|\s*<app-rules-update>[\s\S]*?<\/app-rules-update>\s*|^\[voice transcript\] /g; // what the app sends along with the user's words (a Jev agent's trainer context, the dictation tag): never shown
+const CONTEXT_TAG = /(?:<jev-agent-context>[\s\S]*?<\/jev-agent-context>\s*|<workflow-context>[\s\S]*?<\/workflow-context>\s*|<board-context>[\s\S]*?<\/board-context>\s*|\s*<app-rules-update>[\s\S]*?<\/app-rules-update>\s*)(?:\[voice transcript\] )?|^\[voice transcript\] /g; // what the app sends along with the user's words (a Jev agent's, a workflow's or a board's context, the rules an update added), and the dictation tag at the start of their words, after that context too (in a board's or a workflow's chat it kept showing): never shown
 /** The Jauvex agent's chat, which the app keeps its own copy of, shows this many of its latest messages, and as many more at each "Load earlier" (T-272). */
 const COPY_PAGE = 150;
 const textOf = (m: ChatMessage): string => m.blocks.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join(' ').replace(CONTEXT_TAG, '').replace(/\s+/g, ' ').trim();
