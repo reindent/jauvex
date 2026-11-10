@@ -173,7 +173,11 @@ debug panel.
 - The Claude SDK folds user messages that arrive mid-turn into the running turn. That is how steering works
   (`chat.ts`), and it is why the voice helper must be asked one question at a time (`ask` in `voice.ts`): two questions
   in flight get one answer and the helper goes silent for good.
-- A `result` message with `queued_turn_count > 0` is not the end of a chat turn.
+- A `result` message with `queued_turn_count > 0` is not the end of a chat turn, and neither is one while a message the app handed to the
+  turn has not been taken up: Claude Code (2.1.310 and later) counts only sends stamped as the person's own words, and the app stamps none.
+  Every message the app hands over carries a uuid; it is taken up once a turn's first frames name it (`user_message_uuids`) or a request
+  follows a tool's result that came after it; a turn goes on past a result while any still waits, never after a stop, and ends after a
+  minute with none begun (`waiting` and `LATE_TURN_MS` in `electron/chat.ts`; the stand-in counts, names and folds the same way).
 - Links: `catchLinks` on `<main>` (capture) opens every `a[href]` in the right pane (`Pane.tsx`; `openLink` resolves
   relative paths against the chat host's `data-base`); `will-navigate` in main sends any other navigation to the pane
   (`pane:open`). Files come through `file:read` (main), framed pages through `<webview>` (`webviewTag: true`), muted at
