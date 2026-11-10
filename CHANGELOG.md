@@ -7,11 +7,11 @@ always builds the latest one, and from 1.1.0 on the app offers each new version 
 
 - **Safer under the hood**: the app moves to Electron 45.2.3 (Chromium 156.0.8078.80, Node.js 24.22.2), with the browser engine's
   security fixes of late October, among them flaws that let a crafted web page run code outside the browser's sandbox.
-
 - **Claude Fable 5.2**: Anthropic's newest model can be picked for your Claude agents.
 - **Sonnet 5.5 and Haiku 5.5** can be picked for your Claude agents too.
 - **Codex 0.167**: Codex agents signed in with an OpenAI API key can pick GPT-6.1 Terra, a compaction that fails no longer leaves part
   of a summary in the conversation, and Codex's commands run in a sturdier sandbox.
+- **Fixed**: a simple yes-or-no question from an agent shows Yes and No buttons again.
 
 ## 1.8.2: 2026-10-28
 
