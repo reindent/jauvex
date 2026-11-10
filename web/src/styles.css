@@ -34,12 +34,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .page-fallback button { margin-top: 6px; padding: 7px 16px; border-radius: 8px; border: 1px solid var(--k-34342f); background: var(--accent); color: var(--k-141413); font: inherit; font-size: 13px; cursor: pointer; } .page-fallback-stuck { color: var(--warn); }
 
 /* title bar: drag region, traffic lights sit at the far left */
-.titlebar { grid-area: tb; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 92px; -webkit-app-region: drag; position: relative; z-index: 2; }
+.titlebar { grid-area: tb; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 92px; -webkit-app-region: drag; position: relative; z-index: 2; -webkit-user-select: none; user-select: none; }
+.titlebar button, .titlebar input, .titlebar select { -webkit-app-region: no-drag; } /* on a Mac the whole bar moves the window, its title and empty parts included; only what is pressed or typed in is kept out */
 .titlebar::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: var(--side-w); background: var(--side); z-index: -1; }
 .app.no-sidebar .titlebar::before { display: none; }
 .system-frame .titlebar { padding-left: 14px; -webkit-app-region: no-drag; }
 .system-frame .tb-left { width: calc(var(--side-w) - 14px); }
-.tb-left, .tb-right { display: flex; align-items: center; gap: 2px; -webkit-app-region: no-drag; }
+.tb-left, .tb-right { display: flex; align-items: center; gap: 2px; }
 .tb-left { width: calc(var(--side-w) - 92px); flex: none; }
 .app.no-sidebar .tb-left { width: auto; margin-right: 10px; }
 .tb-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; color: var(--fg); padding-left: 16px; }
@@ -193,7 +194,7 @@ html.is-mini, html.is-mini body, html.is-mini #root { background: transparent; }
 
 /* renaming a session in place */
 .rename { flex: 1; min-width: 0; background: var(--k-1b1b1f); color: var(--fg); border: 1px solid var(--accent); border-radius: 6px; padding: 2px 7px; font: inherit; outline: none; -webkit-app-region: no-drag; }
-.tb-title .rename { max-width: 520px; font-weight: 600; font-size: 14.5px; } .tb-rename { opacity: .45; -webkit-app-region: no-drag; } .tb-rename:hover { opacity: 1; } .tb-name { -webkit-app-region: no-drag; }
+.tb-title .rename { max-width: 520px; font-weight: 600; font-size: 14.5px; } .tb-rename { opacity: .45; -webkit-app-region: no-drag; } .tb-rename:hover { opacity: 1; } .titlebar .rename { -webkit-user-select: text; user-select: text; }
 
 /* secondary click on a session */
 .menu.ctx { position: fixed; right: auto; min-width: 210px; z-index: 60; } .menu.ctx button { color: var(--fg-2); } .menu.ctx button.danger { color: var(--err); }

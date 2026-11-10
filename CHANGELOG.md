@@ -13,6 +13,7 @@ always builds the latest one, and from 1.1.0 on the app offers each new version 
   of a summary in the conversation, and Codex's commands run in a sturdier sandbox.
 - **Fixed**: a simple yes-or-no question from an agent shows Yes and No buttons again.
 - **Fixed**: when you dictate to a board's or a workflow's chat, your message no longer shows "[voice transcript]" in front of your words.
+- **Fixed**: on a Mac, the window moves when you drag anywhere on its top bar, the title included, instead of selecting the title's text.
 
 ## 1.8.2: 2026-10-28
 
