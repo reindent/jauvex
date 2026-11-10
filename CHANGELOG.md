@@ -11,6 +11,7 @@ always builds the latest one, and from 1.1.0 on the app offers each new version 
 - **Sonnet 5.5 and Haiku 5.5** can be picked for your Claude agents too.
 - **Codex 0.167**: Codex agents signed in with an OpenAI API key can pick GPT-6.1 Terra, a compaction that fails no longer leaves part
   of a summary in the conversation, and Codex's commands run in a sturdier sandbox.
+- **Fixed**: a message you send just as a Claude agent finishes its answer now gets an answer of its own, instead of looking ignored.
 - **Fixed**: a simple yes-or-no question from an agent shows Yes and No buttons again.
 - **Fixed**: when you dictate to a board's or a workflow's chat, your message no longer shows "[voice transcript]" in front of your words.
 - **Fixed**: on a Mac, the window moves when you drag anywhere on its top bar, the title included, instead of selecting the title's text.

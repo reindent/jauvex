@@ -31,8 +31,10 @@ function logged(req: ChatStart, provider: Provider, folder: string, send: (e: Ch
   };
 }
 
-type Live = { push: (text: string, images?: Attachment[]) => void; q: Query; abort: AbortController; pending: Map<string, (d: PermissionDecision) => void>; always: Set<string>; projectId: string; sessionId: string | null };
+type Live = { push: (text: string, images?: Attachment[]) => void; q: Query; abort: AbortController; pending: Map<string, (d: PermissionDecision) => void>; always: Set<string>; projectId: string; sessionId: string | null ; stopping?: boolean /* a stop was asked: what Claude Code still holds goes with the turn */ };
 const live = new Map<string, Live>();
+/** How long a turn waits, after its result, for the turn of a message Claude Code still holds to begin, before it ends anyway. */
+const LATE_TURN_MS = Number(process.env.CVC_LATE_TURN_MS) || 60_000;
 
 
 /**
@@ -58,12 +60,22 @@ export async function startChat(req: ChatStart, send: (e: ChatEvent) => void): P
   // The prompt is a stream, not a string: the first message starts the turn, and anything pushed later is folded into the
   // running turn by the harness at its next step (or runs right after it), without interrupting what it is doing.
   const inbox: SDKUserMessage[] = []; let wake: (() => void) | null = null; let closed = false;
-  const user = (text: string, images?: Attachment[]): SDKUserMessage => ({ type: 'user', message: { role: 'user', content: images?.length ? [...(text ? [{ type: 'text', text }] : []), ...images.map((i) => ({ type: 'image', source: { type: 'base64', media_type: i.mediaType, data: i.data } }))] : text }, parent_tool_use_id: null } as SDKUserMessage); // images ride inline, the way the Messages API takes them
+  const user = (text: string, images?: Attachment[]): SDKUserMessage => ({ type: 'user', message: { role: 'user', content: images?.length ? [...(text ? [{ type: 'text', text }] : []), ...images.map((i) => ({ type: 'image', source: { type: 'base64', media_type: i.mediaType, data: i.data } }))] : text }, parent_tool_use_id: null, uuid: randomUUID() } as SDKUserMessage); // the uuid is how Claude Code says which ones a turn took up; images ride inline, the way the Messages API takes them
   async function* input(): AsyncGenerator<SDKUserMessage> { yield user(first, req.compact ? undefined : req.images); while (!closed) { if (!inbox.length) await new Promise<void>((r) => { wake = r; }); const m = inbox.shift(); if (m) yield m; } }
-  // Messages handed to the running turn, and when the model last started an answer: one handed over after that start was never read, and
-  // Claude Code drops it when the turn is stopped, or when the turn ends before it is taken up (2026-09-23): the window sends it again.
-  const steers: number[] = []; let lastStart = 0;
-  const entry: Live = { projectId: req.projectId, sessionId: req.sessionId, push: (text, images) => { steers.push(Date.now()); inbox.push(user(text, images)); wake?.(); }, q: undefined as unknown as Query, abort, pending: new Map(), always: new Set() };
+  // Messages handed to the running turn that Claude Code has not taken up yet, by their uuid, with when each was handed over. Claude Code folds
+  // one into the turn at its next step (the request after a tool's result carries it), or runs it as a turn of its own right after the result,
+  // and names on that turn's first frames the messages it started with (user_message_uuids). One still waiting at a result has a turn of its own
+  // coming. That result's queued_turn_count does not count it: it counts only sends stamped as the person's own words (origin 'human', Claude
+  // Code 2.1.310 and later), and the app stamps none, so the app took the result for the end, stopped reading, and that turn's answer was
+  // written to the session and never shown (the person's message looked ignored). On a stop Claude Code drops what waits, and the window sends
+  // it again.
+  const waiting = new Map<string, number>(); let toolResultAt = 0; let heldAt = 0; let heldNamed = false; let lateTimer: ReturnType<typeof setTimeout> | null = null;
+  const taken = (ids: unknown) => { if (Array.isArray(ids)) for (const id of ids) waiting.delete(String(id)); };
+  // Held for that turn, but never for ever: should it not begin within LATE_TURN_MS (nothing more from Claude Code meanwhile), the input closes,
+  // Claude Code winds down, and the turn ends below saying what was never taken up, which the window sends again.
+  const armLate = () => { if (lateTimer) clearTimeout(lateTimer); lateTimer = setTimeout(() => { lateTimer = null; debug.log('note', `${waiting.size} message(s) handed to a turn of ${project.name} began no turn of their own within ${Math.round(LATE_TURN_MS / 1000)} s of its end: it ends, saying no turn took them up`, { by: 'app' }); closed = true; (wake as (() => void) | null)?.(); }, LATE_TURN_MS); };
+  const clearLate = () => { if (lateTimer) clearTimeout(lateTimer); lateTimer = null; };
+  const entry: Live = { projectId: req.projectId, sessionId: req.sessionId, push: (text, images) => { const m = user(text, images); waiting.set(m.uuid!, Date.now()); inbox.push(m); wake?.(); }, q: undefined as unknown as Query, abort, pending: new Map(), always: new Set() };
 
   const canUseTool: CanUseTool = (toolName, input, opts) => new Promise<PermissionResult>((resolve) => {
     if (entry.always.has(toolName) || toolName.startsWith('mcp__jauvex__')) return resolve({ behavior: 'allow', updatedInput: input }); /* the app's own tools (message_agent, list_agents) never ask: they only reach the app's router */
@@ -112,6 +124,7 @@ export async function startChat(req: ChatStart, send: (e: ChatEvent) => void): P
   try {
     let ended = false;
     for await (const m of entry.q) {
+      if (lateTimer) { if (m.type === 'stream_event' || (m.type === 'system' && (m.subtype === 'status' || m.subtype === 'compact_boundary'))) clearLate(); else armLate(); } // the turn waited for has begun (a request, or a compaction first); anything else: still waiting for it
       if (m.type === 'system' && m.subtype === 'status') {
         // Compacting, asked (/compact) or on its own: said as it starts and when it is over, with the tokens before and after.
         if (m.status === 'compacting' && !compactAt) { compactAt = Date.now(); boundary = null; send({ chatId, type: 'compact', phase: 'start', trigger: req.compact ? 'manual' : 'auto', ...(ctx ? { before: ctx.used } : {}) }); }
@@ -126,10 +139,15 @@ export async function startChat(req: ChatStart, send: (e: ChatEvent) => void): P
         send({ chatId, type: 'init', sessionId, model: m.model });
       } else if (m.type === 'stream_event') {
         if (m.parent_tool_use_id) continue; // subagent chatter stays out of the main thread
-        const ev = m.event; if (ev.type === 'message_start') lastStart = Date.now(); // a new request: what was handed over before it is in it
+        const named = (m as { user_message_uuids?: unknown }).user_message_uuids; if (Array.isArray(named)) { taken(named); heldNamed = true; } // a turn's first frames name the messages it started with
+        const ev = m.event; if (ev.type === 'message_start') { // a new request
+          if (toolResultAt) { for (const [id, at] of waiting) if (at < toolResultAt) waiting.delete(id); toolResultAt = 0; } // built after a tool's result: it carries what was handed over before that result
+          if (heldAt) { if (!heldNamed) for (const [id, at] of waiting) if (at <= heldAt) waiting.delete(id); heldAt = 0; } } // the turn waited for has begun: a Claude Code that names nothing started it with what waited at the result
         if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') send({ chatId, type: 'delta', text: ev.delta.text });
       } else if (m.type === 'assistant' || m.type === 'user') {
         if (m.parent_tool_use_id) continue;
+        if (m.type === 'assistant') { const named = (m as { user_message_uuids?: unknown }).user_message_uuids; if (Array.isArray(named)) { taken(named); heldNamed = true; } } // a turn's first message names them too
+        if (m.type === 'user' && Array.isArray(m.message.content) && m.message.content.some((b) => typeof b === 'object' && b !== null && (b as { type?: string }).type === 'tool_result')) toolResultAt = Date.now(); // the turn's next step: its request takes in what waits
         if (m.type === 'assistant') { const used = claudeUsed(m.message.usage); if (used > 0 && used !== ctx?.used) tell({ window: 0, ...ctx, used, at: Date.now(), model: m.message.model || model }); } // what this request carried (the harness's own error messages carry nothing)
         const msg = normalize({ type: m.type, uuid: m.uuid ?? randomUUID(), message: m.message, ...(m.type === 'user' && m.isSynthetic ? { isSynthetic: true } : {}) });
         // A message of the harness's own, marked by the SDK (a message that did not fit, an organisation that disabled subscription access, an
@@ -138,7 +156,9 @@ export async function startChat(req: ChatStart, send: (e: ChatEvent) => void): P
         if (msg && m.type === 'assistant' && m.error && m.error !== 'max_output_tokens') msg.error = true;
         if (msg) send({ chatId, type: 'message', message: msg });
       } else if (m.type === 'result') {
-        if ((m as { queued_turn_count?: number }).queued_turn_count || inbox.length) continue; // something handed over mid-turn still has its own turn coming: this chat is not done yet
+        // Something handed over mid-turn still has its own turn coming: this chat is not done yet. What waits is held for (above), never after a stop.
+        const later = !entry.stopping && waiting.size > 0;
+        if ((m as { queued_turn_count?: number }).queued_turn_count || inbox.length || later) { if (later) { heldAt = Date.now(); heldNamed = false; armLate(); } continue; }
         const ok = m.subtype === 'success' && !m.is_error;
         // The model's window comes with the result: the meter's scale, kept with the session for the next time it opens.
         const models = Object.entries(m.modelUsage ?? {}); const mine = models.find(([id]) => id === model) ?? models.sort((a, b) => b[1].contextWindow - a[1].contextWindow)[0];
@@ -150,20 +170,20 @@ export async function startChat(req: ChatStart, send: (e: ChatEvent) => void): P
         if (sessionId && ctx && ctx.window > 0) void saveContext(req.projectId, sessionId, ctx).catch(() => { /* shown, just not kept */ });
         live.delete(chatId); // the turn is over for the UI; the next message may start while the process winds down
         const error = 'result' in m && typeof m.result === 'string' ? m.result : m.subtype;
-        const unsent = steers.filter((at) => at > lastStart).length;
+        const unsent = waiting.size; // taken up by no request: a stop dropped them
         send({ chatId, type: 'done', ok, sessionId, durationMs: m.duration_ms, costUsd: m.total_cost_usd, ...(unsent ? { unsent } : {}), ...(ok ? {} : { error, ...(tooLong(m.terminal_reason, error) ? { tooLong: true } : {}) }) });
         ended = true; closed = true; (wake as (() => void) | null)?.(); break; // leaving the loop closes the SDK iterator, which shuts the process down
       }
     }
     // The stream can end without a last result (a result that announced a queued turn that never came, or the process going away):
     // the window must still hear that the turn is over, or it waits for ever and everything said is queued behind nothing.
-    if (!ended) { live.delete(chatId); send({ chatId, type: 'done', ok: true, sessionId }); }
+    if (!ended) { live.delete(chatId); const unsent = waiting.size; send({ chatId, type: 'done', ok: true, sessionId, ...(unsent ? { unsent } : {}) }); } // what no turn took up goes again
   } catch (e) {
     const aborted = abort.signal.aborted;
-    const unsent = steers.filter((at) => at > lastStart).length;
+    const unsent = waiting.size;
     send({ chatId, type: 'done', ok: aborted, sessionId, ...(unsent ? { unsent } : {}), ...(aborted ? {} : { error: e instanceof Error ? e.message : String(e) }) });
   } finally {
-    closed = true; (wake as (() => void) | null)?.();
+    clearLate(); closed = true; (wake as (() => void) | null)?.();
     for (const finish of entry.pending.values()) finish('deny');
     if (live.get(chatId) === entry) live.delete(chatId);
   }
@@ -200,6 +220,7 @@ export function answerPermission(chatId: string, requestId: string, decision: Pe
 }
 export async function stopChat(chatId: string): Promise<boolean> {
   const entry = live.get(chatId); if (!entry) return other(chatId).stopChat(chatId);
+  entry.stopping = true; // nothing it still holds is waited for
   try { await entry.q.interrupt(); } catch { /* not in a state that can be interrupted */ }
   entry.abort.abort(); return true;
 }
