@@ -5,6 +5,13 @@ always builds the latest one, and from 1.1.0 on the app offers each new version 
 
 ## 1.8.4-dev (in the making)
 
+- IMPORTANT: this version carries security fixes. The app moves to Electron 45.3.4 (Chromium 156.0.8078.100), which fixes a flaw in
+  how its built-in browser reads XML that let a crafted web page run code inside the browser's sandbox, a flaw attackers were already
+  using (CVE-2026-125350). Claude agents move to Claude Code 2.1.327, which fixes a security issue in how compressed responses are
+  decoded. DOMPurify, which cleans what the chat shows, moves to 3.4.18, which closes two ways around it.
+- **Codex 0.169**: GPT-6.2 Astra and GPT-6.2 Sol, OpenAI's newest models, can be picked for your Codex agents.
+- **Fresher building blocks**: hono, used inside the app, moves to its patched version.
+
 ## 1.8.3: 2026-11-10
 
 - **Safer under the hood**: the app moves to Electron 45.2.3 (Chromium 156.0.8078.80, Node.js 24.22.2), with the browser engine's
