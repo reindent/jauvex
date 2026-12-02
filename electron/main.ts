@@ -142,8 +142,9 @@ async function createWindow(): Promise<void> {
   // The window stays muted until voice mode is switched on by the user or the welcome screen is open (and always during hidden automated checks).
   win.webContents.setAudioMuted(true);
   win.webContents.setWindowOpenHandler(({ url }) => { void shell.openExternal(url); return { action: 'deny' }; });
-  // The window never sails off to a link: a navigation the app did not catch goes to the right pane instead (a handoff link once took the window over).
-  win.webContents.on('will-navigate', (e, url) => { if (url === win?.webContents.getURL()) return; e.preventDefault(); win?.webContents.send('pane:open', url); });
+  // The window never sails off to a link: a navigation the app did not catch goes to the right pane instead (a handoff link once took the window over),
+  // a web address only: a file is shown from a click the app caught, which knows whose folder it is.
+  win.webContents.on('will-navigate', (e, url) => { if (url === win?.webContents.getURL()) return; e.preventDefault(); if (/^https?:\/\//i.test(url)) win?.webContents.send('pane:open', url); });
   // A framed page is an outside page: it always runs sandboxed and isolated, with no preload and no Node, whatever the tag asks for.
   win.webContents.on('will-attach-webview', (_e, prefs) => { delete prefs.preload; Object.assign(prefs, { sandbox: true, contextIsolation: true, nodeIntegration: false, nodeIntegrationInSubFrames: false }); });
   // Every framed page starts muted and stays so, and opens no windows of its own.
