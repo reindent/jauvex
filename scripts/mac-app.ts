@@ -18,7 +18,7 @@ const step = (label: string, fn: () => void) => { const t = Date.now(); fn(); lo
 
 if (process.platform !== 'darwin') fail('Jauvex.app is made on macOS only.');
 const ELECTRON = path.join('node_modules', 'electron', 'dist', 'Electron.app');
-for (const need of ['dist/index.html', 'dist-electron/main.mjs', 'dist-electron/preload.cjs', ELECTRON, 'assets/icon.png'])
+for (const need of ['dist/index.html', 'dist-electron/main.mjs', 'dist-electron/preload.cjs', ELECTRON, 'assets/icon.png', 'package-lock.json'])
   if (!existsSync(need)) fail(`${need} is missing: build first (sh start.sh, or npm run build).`);
 const version: string = JSON.parse(readFileSync('package.json', 'utf8')).version;
 const WORK = path.join(ROOT, 'tmp', 'mac-app'); const BUNDLE = path.join(WORK, 'Jauvex.app');
@@ -37,7 +37,14 @@ step('the app inside it', () => {
     dependencies: { '@anthropic-ai/claude-agent-sdk': installed('@anthropic-ai/claude-agent-sdk'), '@openai/codex': installed('@openai/codex') } }, null, 2)}\n`);
 });
 step('Claude and Codex for this Mac', () => {
-  sh('npm', ['install', '--omit=dev', '--no-audit', '--no-fund', '--no-package-lock', '--ignore-scripts', '--loglevel=error'], APP);
+  const lock = path.join(APP, 'package-lock.json');
+  cpSync('package-lock.json', lock);
+  try {
+    sh('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund', '--ignore-scripts', '--loglevel=error'], APP);
+  } finally {
+    rmSync(lock, { force: true });
+  }
+  if (existsSync(lock)) fail('package-lock.json stayed in the app folder after install.');
   const arch = process.arch; const triple = `${arch === 'x64' ? 'x86_64' : 'aarch64'}-apple-darwin`;
   for (const f of [`node_modules/@anthropic-ai/claude-agent-sdk-darwin-${arch}/claude`, `node_modules/@openai/codex-darwin-${arch}/vendor/${triple}/bin/codex`])
     if (!existsSync(path.join(APP, f))) fail(`missing after the install: ${f}`);

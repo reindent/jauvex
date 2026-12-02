@@ -11,6 +11,8 @@ always builds the latest one, and from 1.1.0 on the app offers each new version 
   decoded. DOMPurify, which cleans what the chat shows, moves to 3.4.18, which closes two ways around it.
 - **Codex 0.169**: GPT-6.2 Astra and GPT-6.2 Sol, OpenAI's newest models, can be picked for your Codex agents.
 - **Fresher building blocks**: hono, used inside the app, moves to its patched version.
+- **Built from the tested packages**: on a Mac, the app is now put together from exactly the package versions it was tested with, whether
+  it is installed with the install command or from the disk image.
 
 ## 1.8.3: 2026-11-10
 
