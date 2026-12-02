@@ -3,7 +3,7 @@
 What changed in each release of Jauvex Personal. The install command (`curl -fsSL https://jauvex.ai/install | sh`)
 always builds the latest one, and from 1.1.0 on the app offers each new version itself.
 
-## 1.8.4-dev (in the making)
+## 1.8.4: 2026-12-02
 
 - IMPORTANT: this version carries security fixes. The app moves to Electron 45.3.4 (Chromium 156.0.8078.100), which fixes a flaw in
   how its built-in browser reads XML that let a crafted web page run code inside the browser's sandbox, a flaw attackers were already
